@@ -1,0 +1,8 @@
+V5 — Direct Span structure
+- Changed the output structure from LBody -> Span -> P -> marked content to LBody -> Span -> marked content.
+- Flattens intermediate StructElem descendants under each LBody, so P and other intermediate structure wrappers are not retained below Span.
+- Converts integer MCIDs to explicit MCR dictionaries with /Pg and /MCID, preserving page association including multi-page LBody content.
+- Preserves existing MCR references and OBJR entries.
+- Updates each affected ParentTree MCID slot to point to the new Span, checking the previous owner before replacement.
+- Retains ActualText expansion and one leading/trailing ASCII space.
+Validation performed: processor.py compiles successfully. A real PDF integration run and Acrobat structure/ParentTree validation are still required.

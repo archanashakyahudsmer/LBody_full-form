@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LBody Span ActualText Tagger</title>
+<style>
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#17233d;background:#f4f7fc}
+*{box-sizing:border-box}body{margin:0;padding:42px 16px}
+.wrap{max-width:540px;margin:auto}
+.card{background:white;border:1px solid #dce4f1;border-radius:17px;padding:28px 29px;box-shadow:0 14px 40px #25417312}
+h1{font-size:16px;margin:0 0 6px}.sub{font-size:12px;color:#7182a0;margin:0 0 20px}
+.drop{min-height:184px;border:1.5px dashed #4268ff;border-radius:13px;background:#f1f5ff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;padding:20px}
+.drop.over{background:#e6edff}.ico{font-size:35px;margin-bottom:12px}.strong{font-size:13px;font-weight:750}.muted{font-size:11px;color:#7285a8;margin-top:7px}.browse{font-size:11px;color:#3459c9;font-weight:700;margin-top:7px}
+input{display:none}.file{display:none;margin-top:12px;padding:10px;border:1px solid #e2e8f3;border-radius:9px;font-size:12px;overflow-wrap:anywhere}.file.show{display:block}
+.actions{display:flex;gap:9px;margin-top:16px}button{border:0;border-radius:8px;padding:11px 17px;font-size:12px;font-weight:700;cursor:pointer}
+#process{flex:1;background:#315bd7;color:white}#process:disabled{background:#9eb4ed;cursor:not-allowed}#reset{background:white;border:1px solid #d7e0ef;color:#34476b}
+.status{display:none;margin-top:14px;padding:11px;border-radius:9px;font-size:12px;line-height:1.5}.status.show{display:block}.ok{background:#effaf3;color:#17643a;border:1px solid #ccebd7}.err{background:#fff0f1;color:#9f2d36;border:1px solid #ffd7da}.info{background:#eff4ff;color:#34518c;border:1px solid #d9e4ff}
+.note{margin:16px 2px 0;color:#8290a8;font-size:10px;line-height:1.55}
+@media(max-width:480px){.card{padding:23px 18px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="card">
+<h1>Upload your PDF</h1>
+<p class="sub">Choose a tagged PDF containing existing LBody elements.</p>
+<input id="fileInput" type="file" accept=".pdf,application/pdf">
+<div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose PDF">
+<div class="ico">☁️ ⬆️</div><div class="strong">Drag and drop your PDF here</div>
+<div class="muted">PDF files only</div><div class="browse">Browse files</div>
+</div>
+<div id="fileInfo" class="file"></div>
+<div class="actions"><button id="process" disabled>Process PDF</button><button id="reset">Reset</button></div>
+<div id="status" class="status" role="status"></div>
+<p class="note">The output is a PDF, not a JSON report. The processor checks LBody-to-page text matching and updates Span, ActualText and ParentTree. Ambiguous matches are rejected rather than guessed.</p>
+</section>
+</main>
+<script>
+const input=document.getElementById('fileInput'),drop=document.getElementById('drop'),
+processBtn=document.getElementById('process'),reset=document.getElementById('reset'),
+info=document.getElementById('fileInfo'),statusBox=document.getElementById('status');
+let selected=null;
+function status(message,kind='info'){statusBox.textContent=message;statusBox.className='status show '+kind}
+function choose(file){if(!file)return;if(!file.name.toLowerCase().endsWith('.pdf')){status('Please choose a PDF file.','err');return}
+selected=file;info.textContent=`📄 ${file.name} · ${(file.size/1048576).toFixed(2)} MB`;info.classList.add('show');processBtn.disabled=false;statusBox.className='status'}
+drop.addEventListener('click',()=>input.click());drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}});
+input.addEventListener('change',()=>choose(input.files[0]));
+['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>choose(e.dataTransfer.files[0]));
+processBtn.addEventListener('click',async()=>{
+ if(!selected)return;processBtn.disabled=true;processBtn.textContent='Processing...';status('Reading structure and preparing tagged PDF...');
+ try{
+  const data=new FormData();data.append('file',selected);
+  const response=await fetch('/api/tag',{method:'POST',body:data});
+  if(!response.ok){
+   const raw=await response.text();
+   let message=`PDF tagging failed (HTTP ${response.status}).`;
+   if(raw){
+    try{const body=JSON.parse(raw);message=body.detail||body.message||message}
+    catch{message=raw.slice(0,1200)||message}
+   }
+   throw new Error(message);
+  }
+  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+  const disposition=response.headers.get('content-disposition')||'';
+  const match=disposition.match(/filename="?([^"]+)"?/i);
+  a.href=url;a.download=match?match[1]:selected.name.replace(/\.pdf$/i,'')+'_tagged.pdf';
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  const count=response.headers.get('x-lbody-processed');
+  status(`Tagged PDF generated and downloaded successfully. LBody elements processed: ${count??'unknown'}.`,'ok');
+ }catch(err){status(err.message||'Unexpected error.','err')}
+ finally{processBtn.disabled=!selected;processBtn.textContent='Process PDF'}
+});
+reset.addEventListener('click',()=>{selected=null;input.value='';info.classList.remove('show');processBtn.disabled=true;statusBox.className='status';processBtn.textContent='Process PDF'});
+</script>
+</body></html>

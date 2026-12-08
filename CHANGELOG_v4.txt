@@ -1,0 +1,6 @@
+V4 ParentTree lookup fix
+- Corrected get_number_tree_entry(): it now returns the value paired with the requested /StructParents key in the PDF number tree.
+- update_parent_tree() now validates and updates that page's MCID parent array, not the /Nums key/value index array.
+- This fixes the false 'MCID 89 outside ParentTree array (length 34)' error caused by treating the 34-item /Nums array as the page MCID array.
+- Existing nested LBody/P/Span handling and ActualText spacing rules retained.
+Note: run the supplied PDF through the app and validate the produced PDF in Acrobat or another tagged-PDF validator; syntax compilation alone is not full integration testing.
